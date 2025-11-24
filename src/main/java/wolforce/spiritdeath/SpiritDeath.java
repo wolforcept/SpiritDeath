@@ -5,7 +5,6 @@ import java.util.Random;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -45,16 +44,31 @@ public class SpiritDeath {
 		public static void onRespawn(PlayerRespawnEvent event) {
 
 			if (event.getPlayer() instanceof ServerPlayer player) {
-				BlockPos respawnPos = getNearestGraveyard(player);
+				BlockPos respawnPos = getNearestSpawnpoint(player);
 				if (respawnPos != null)
 					event.getPlayer().teleportTo(respawnPos.getX() + .5, respawnPos.getY(), respawnPos.getZ() + .5);
 			}
 
 		}
 
-		private static BlockPos getNearestGraveyard(ServerPlayer player) {
-			Random random = new Random(player.server.getWorldData().worldGenSettings().seed());
+		private static BlockPos getNearestSpawnpoint(ServerPlayer player) {
 			Vec3 deathPos = getLastDeath(player);
+			BlockPos graveyar = getNearestGraveyard(player, deathPos);
+			BlockPos spawn = player.getRespawnPosition();
+			if (spawn == null || graveyar == null)
+				return graveyar;
+
+			double distToGraveyard = graveyar.distToCenterSqr(deathPos);
+			double distToSpawn = spawn.distToCenterSqr(deathPos);
+
+			System.out.println(distToGraveyard + "  " + distToSpawn);
+			if (distToSpawn <= distToGraveyard)
+				return spawn;
+			return graveyar;
+		}
+
+		private static BlockPos getNearestGraveyard(ServerPlayer player, Vec3 deathPos) {
+			Random random = new Random(player.server.getWorldData().worldGenSettings().seed());
 			if (deathPos == null)
 				return null;
 			int max = Config.getGraveyardDistance();
@@ -67,7 +81,6 @@ public class SpiritDeath {
 
 		private static Vec3 getLastDeath(Player player) {
 			for (String tag : player.getTags()) {
-				System.out.println(tag);
 				if (tag.startsWith(LAST_DEATH_TAG_STRING)) {
 					String[] parts = tag.split(":");
 					player.removeTag(tag);
